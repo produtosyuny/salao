@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel do Salão</title>
+<!-- app instalável (tela inicial do celular) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1a1612">
+<link rel="icon" type="image/png" href="assets/icons/favicon-64.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Salão">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<!-- Satoshi (títulos) vem do CDN oficial da fonte, com DM Sans como alternativa
+     automática caso o CDN não carregue — ver var(--titulo) em css/styles.css. -->
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
+<link rel="stylesheet" href="css/styles.css?v=salao1">
+</head>
+<body>
+
+<div class="wrap">
+
+  <div id="boot" class="center-card card" style="margin-top:80px">
+    <h1>Carregando…</h1>
+    <p>Conectando ao painel do Salão.</p>
+  </div>
+
+  <div id="noaccess" class="center-card card" hidden>
+    <h1>Não foi possível conectar</h1>
+    <p>Recarregue a página (no computador: Ctrl+F5). Se continuar, verifique a internet ou fale com o Diretor do Salão.</p>
+  </div>
+
+  <div id="app" hidden>
+    <div class="hdr">
+      <div class="hdr-row">
+        <div class="brand">
+          <img class="brand-logo" src="assets/yuny-logo.png" alt="Yuny">
+          <div class="brand-text">
+            <div class="hdr-title">Salão</div>
+            <div class="hdr-sub" id="hdr-sub">—</div>
+          </div>
+        </div>
+        <div class="hdr-right">
+          <span class="badge" id="role-badge" hidden>—</span>
+          <button class="btn secondary btn-sm" id="export-img-btn" hidden>Exportar imagem</button>
+          <button class="btn secondary btn-sm" id="logout-btn" hidden>Sair</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PRIMEIRA CONFIGURAÇÃO (base vazia) ===== -->
+    <div id="view-setup" hidden>
+      <div class="card">
+        <h2>Configuração inicial</h2>
+        <p class="hint">Esta é a primeira vez que o painel é aberto. Defina a senha do Diretor para continuar — esse acesso vê o time todo e cadastra o login de cada gerente.</p>
+        <label for="setup-senha">Senha do Diretor</label>
+        <input type="password" id="setup-senha" placeholder="Escolha uma senha">
+        <button class="btn" id="setup-save">Criar acesso de Diretor</button>
+      </div>
+    </div>
+
+    <!-- ===== LOGIN ===== -->
+    <div id="view-login" hidden>
+      <div class="card">
+        <h2>Entrar</h2>
+        <label for="login-nome">Seu nome</label>
+        <select id="login-nome">
+          <option value="" disabled selected>Escolha…</option>
+        </select>
+        <label for="login-senha">Senha</label>
+        <input type="password" id="login-senha" placeholder="Sua senha">
+        <button class="btn" id="login-btn">Entrar</button>
+        <p class="hint" id="login-error" style="color:var(--red)" hidden>Nome ou senha incorretos.</p>
+      </div>
+      <div class="card card-instalar" id="instalar-card" hidden>
+        <h2>Instale o app no celular</h2>
+        <p class="hint" id="instalar-txt">Fica com ícone na tela inicial e abre em tela cheia, sem navegador.</p>
+        <button class="btn secondary" id="instalar-btn" hidden>Instalar app</button>
+        <div id="instalar-passos" class="hint"></div>
+      </div>
+    </div>
+
+    <!-- ===== GERENTE VIEW ===== -->
+    <div id="view-gerente" hidden>
+      <div class="tabs" role="tablist">
+        <div class="side-profile" role="presentation">
+          <div class="side-avatar" id="g-side-avatar">—</div>
+          <div class="side-name" id="g-side-name">—</div>
+          <div class="side-role">Gerente</div>
+        </div>
+        <button class="tab" data-tab="g-novo" aria-selected="true">Novo registro</button>
+        <button class="tab" data-tab="g-agenda" aria-selected="false">Minha agenda</button>
+        <button class="tab" data-tab="g-propostas" aria-selected="false" id="g-tab-propostas">Minhas propostas</button>
+        <button class="tab" data-tab="g-numeros" aria-selected="false">Meus números</button>
+        <button class="tab" data-tab="g-historico" aria-selected="false">Meu histórico</button>
+        <button class="tab" data-tab="g-corretores" hidden aria-selected="false">Meus corretores</button>
+      </div>
+
+      <section id="g-novo">
+        <div class="card card-alerta" id="g-pendentes" hidden></div>
+        <div class="card">
+          <h2 id="form-titulo">Registrar ação</h2>
+          <form id="entry-form">
+            <label for="f-data">Data</label>
+            <input type="date" id="f-data" required>
+
+            <label for="f-tipo">Tipo de ação</label>
+            <select id="f-tipo" required>
+              <option value="" disabled selected>Escolha…</option>
+              <optgroup label="Visita">
+                <option value="Visitas - Indicação">Indicação</option>
+                <option value="Visitas - Retorno">Retorno</option>
+                <option value="Visitas - Vez">Vez</option>
+              </optgroup>
+              <optgroup label="Propostas">
+                <option value="Venda - Pré-proposta">Pré-proposta</option>
+                <option value="Venda - Proposta">Proposta</option>
+                <option value="Venda - Venda">Venda</option>
+              </optgroup>
+            </select>
+
+            <label for="f-estoque">Estoque/Lançamento</label>
+            <select id="f-estoque" required>
+              <option value="" disabled selected>Escolha…</option>
+            </select>
+
+            <div id="f-vgv-wrap" hidden>
+              <label for="f-vgv" id="f-vgv-label">VGV da venda (R$)</label>
+              <input type="number" id="f-vgv" min="0" step="1000" placeholder="Ex: 350000">
+            </div>
+
+            <div id="f-unidade-wrap" hidden>
+              <label for="f-unidade">Unidade</label>
+              <input id="f-unidade" placeholder="Ex: 1207 (mais de uma: 811, 1207)">
+            </div>
+
+            <div id="f-conversao-wrap" hidden>
+              <label for="f-conversao">Isso veio de uma proposta já registrada? (opcional)</label>
+              <select id="f-conversao">
+                <option value="">Não / proposta não estava no Painel</option>
+              </select>
+              <p class="hint" style="margin-top:4px">Vinculando, essa proposta sai do "potencial em propostas abertas" — ela já virou venda.</p>
+            </div>
+
+            <label for="f-parceiro">Corretor</label>
+            <select id="f-parceiro" required><option value="" disabled selected>Escolha…</option></select>
+
+            <label for="f-fac">FAC</label>
+            <input id="f-fac" placeholder="Número da FAC" autocomplete="off">
+            <label class="chk-linha" style="margin-top:8px"><input type="checkbox" id="f-sem-fac"> Não tem FAC</label>
+            <input type="hidden" id="f-primeira">
+
+            <label for="f-obs">Observação (opcional)</label>
+            <textarea id="f-obs" placeholder="Qualquer detalhe relevante"></textarea>
+
+            <p class="hint" style="margin-top:4px">Data no futuro = fica como <strong>agendado</strong> e só entra nos números depois que você confirmar que aconteceu.</p>
+            <button class="btn" type="submit" id="f-submit">Registrar</button>
+            <button class="btn secondary" type="button" id="f-cancelar-edicao" hidden style="margin-top:8px">Cancelar edição</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="g-propostas" hidden>
+        <div class="card">
+          <h2>Minhas propostas</h2>
+          <p class="hint">Atualize cada proposta aberta pelo menos uma vez por semana. Com 7 dias sem atualização ela aparece como parada para a diretoria.</p>
+          <div class="stat-grid" id="mp-resumo"></div>
+        </div>
+        <div class="card">
+          <h2>Em aberto</h2>
+          <div id="mp-abertas"></div>
+        </div>
+        <div class="card">
+          <h2>Viraram venda</h2>
+          <div id="mp-ganhas"></div>
+        </div>
+        <div class="card">
+          <h2>Perdidas</h2>
+          <div id="mp-perdidas"></div>
+        </div>
+      </section>
+
+      <section id="g-agenda" hidden>
+        <div class="card">
+          <h2>Minha agenda — próximos 14 dias</h2>
+          <p class="hint">Depois que passar a data, toque em "Aconteceu" para contar nos seus números.</p>
+          <div id="g-agenda-lista"></div>
+        </div>
+      </section>
+
+      <section id="g-numeros" hidden>
+        <div class="card">
+          <h2>Período</h2>
+          <div class="filters-row">
+            <div class="pill-row" id="me-period-pills">
+              <button type="button" class="pill-btn" data-period="semana" aria-pressed="true">Semana atual</button>
+              <button type="button" class="pill-btn" data-period="mes" aria-pressed="false">Mês atual</button>
+              <button type="button" class="pill-btn" data-period="custom" aria-pressed="false">Personalizado</button>
+            </div>
+            <div class="custom-range" id="me-custom-range">
+              <div><label for="me-start">De</label><input type="date" id="me-start"></div>
+              <div><label for="me-end">Até</label><input type="date" id="me-end"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>VGV no período</h2>
+          <div id="me-vgv-hero"></div>
+        </div>
+        <div class="card">
+          <h2 id="me-totals-title">Totais — semana atual</h2>
+          <div class="stat-grid" id="me-totals"></div>
+          <p class="hint pilar-filter-note" id="me-pilar-filter-note"></p>
+        </div>
+        <div class="card viz-card" id="me-estoque-card" hidden>
+          <h2 id="me-estoque-title">Por projeto</h2>
+          <div id="me-estoque-chart"></div>
+        </div>
+        <div class="card viz-card">
+          <h2>Atividade ao longo do período</h2>
+          <div id="me-trend-chart"></div>
+        </div>
+        <div class="grid-2">
+          <div class="card viz-card">
+            <h2>Ações por pilar</h2>
+            <div id="me-pilar-chart"></div>
+          </div>
+          <div class="card viz-card">
+            <h2>Parceiros novos vs. recorrentes</h2>
+            <div id="me-novo-chart"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Semana atual vs. meta</h2>
+          <div id="me-week"></div>
+          <div id="me-meta-vgv" style="margin-top:16px"></div>
+        </div>
+      </section>
+
+      <section id="g-historico" hidden>
+        <div class="card">
+          <h2>Últimos registros</h2>
+          <p class="hint">Errou algo? Toque em Editar. Proposta que não vai sair: Perdida.</p>
+          <div id="me-log"></div>
+        </div>
+      </section>
+
+      <section id="g-corretores" hidden>
+        <div class="card">
+          <h2>Corretores que escolheram você — <span id="g-corretores-count">0 corretores</span></h2>
+          <p class="hint">Vem do cadastro que o corretor faz sozinho no Portal Parcerias. CPF não aparece aqui por segurança.</p>
+          <div class="corretor-list" id="g-corretores-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== GERENTE DE PRODUTO VIEW ===== -->
+    <div id="view-gp" hidden>
+      <div class="tabs" role="tablist">
+        <button class="tab" data-tab="gp-resumo" aria-selected="true">Resumo</button>
+        <button class="tab" data-tab="gp-validar" aria-selected="false" id="gp-tab-validar">Confirmar visitas</button>
+      </div>
+
+      <section id="gp-resumo">
+        <div class="card">
+          <h2>O Salão nos seus produtos</h2>
+          <p class="hint">Seus produtos: <strong class="gp-produtos-txt"></strong>. Conta o que já aconteceu no período (agendamentos futuros e o que não aconteceu ficam fora).</p>
+          <div class="filters-row">
+            <div class="pill-row" id="gpr-pills">
+              <button type="button" class="pill-btn" data-p="semana" aria-pressed="false">Semana atual</button>
+              <button type="button" class="pill-btn" data-p="mes" aria-pressed="true">Mês atual</button>
+              <button type="button" class="pill-btn" data-p="mesant" aria-pressed="false">Mês passado</button>
+              <button type="button" class="pill-btn" data-p="custom" aria-pressed="false">Personalizado</button>
+            </div>
+            <div class="custom-range" id="gpr-range">
+              <div><label for="gpr-ini">De</label><input type="date" id="gpr-ini"></div>
+              <div><label for="gpr-fim">Até</label><input type="date" id="gpr-fim"></div>
+            </div>
+            <select id="gpr-produto" hidden></select>
+          </div>
+        </div>
+        <div class="card">
+          <h2 id="gpr-titulo">Totais</h2>
+          <div class="stat-grid" id="gpr-totais"></div>
+          <div id="gpr-pendente"></div>
+        </div>
+        <div class="card" id="gpr-prod-card" hidden>
+          <h2>Por produto</h2>
+          <div class="table-wrap" id="gpr-prod"></div>
+        </div>
+        <div class="card">
+          <h2>Por gerente do Salão</h2>
+          <div class="table-wrap" id="gpr-ger"></div>
+        </div>
+        <div class="card">
+          <h2>Baixar</h2>
+          <p class="hint">Planilha com o que entrou nos totais acima: data, tipo, produto, gerente e parceiro. Abre no Excel.</p>
+          <button type="button" class="btn" id="gpr-baixar">Baixar planilha (Excel)</button>
+        </div>
+      </section>
+
+      <section id="gp-validar" hidden>
+        <div class="card">
+          <h2>Visitas e treinos nos seus produtos</h2>
+          <p class="hint">Seus produtos: <strong class="gp-produtos-txt"></strong>. Para cada visita, diga o que aconteceu. Não tem prazo, e você pode mudar a resposta depois. Só a diretoria do Salão vê o que você responde.</p>
+          <div class="gp-filtros" id="gp-filtros"></div>
+          <select id="gp-produto" hidden style="margin-top:10px"></select>
+        </div>
+        <div id="gp-lista"></div>
+      </section>
+    </div>
+
+    <!-- ===== DIRETOR VIEW ===== -->
+    <div id="view-diretor" hidden>
+      <div class="tabs" role="tablist">
+        <div class="side-profile" role="presentation">
+          <div class="side-avatar" id="d-side-avatar">—</div>
+          <div class="side-name" id="d-side-name">Diretor</div>
+          <div class="side-role">Diretor</div>
+        </div>
+        <button class="tab" data-tab="d-visao" aria-selected="true">Visão geral</button>
+        <button class="tab" data-tab="d-resumo" aria-selected="false">Resumo</button>
+        <button class="tab" data-tab="d-individual" aria-selected="false">Individual</button>
+        <button class="tab" data-tab="d-produtos" aria-selected="false">Produtos</button>
+        <button class="tab" data-tab="d-propostas" aria-selected="false">Propostas</button>
+        <button class="tab" data-tab="d-parceiros" aria-selected="false">Corretores</button>
+        <button class="tab" data-tab="d-agenda" aria-selected="false">Agenda</button>
+        <button class="tab" data-tab="d-mercado" hidden aria-selected="false">Mercado</button>
+        <button class="tab" data-tab="d-corretores" hidden aria-selected="false">Corretores</button>
+        <button class="tab" data-tab="d-metas" hidden aria-selected="false">Metas</button>
+        <button class="tab" data-tab="d-gerentes" aria-selected="false">Gerentes</button>
+      </div>
+
+      <section id="d-visao">
+        <div class="card" id="d-empty" hidden>
+          <p class="empty">Ainda não há gerentes cadastrados. Vá na aba "Gerentes" para adicionar o time.</p>
+        </div>
+
+        <div class="card">
+          <h2>Filtros</h2>
+          <div class="filters-row">
+            <div>
+              <div class="filters-label">Período</div>
+              <div class="pill-row" id="d-period-pills">
+                <button type="button" class="pill-btn" data-period="semana" aria-pressed="true">Semana atual</button>
+                <button type="button" class="pill-btn" data-period="mes" aria-pressed="false">Mês atual</button>
+                <button type="button" class="pill-btn" data-period="custom" aria-pressed="false">Personalizado</button>
+              </div>
+              <div class="custom-range" id="d-custom-range">
+                <div><label for="d-start">De</label><input type="date" id="d-start"></div>
+                <div><label for="d-end">Até</label><input type="date" id="d-end"></div>
+              </div>
+            </div>
+            <div>
+              <div class="filters-label">Gerentes</div>
+              <div class="pill-row" id="d-gerente-chips"></div>
+            </div>
+            <div>
+              <div class="filters-label">Estoque/Lançamento</div>
+              <select id="d-estoque-filter">
+                <option value="">Todos</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>VGV do time no período</h2>
+          <div id="d-vgv-hero"></div>
+          <div id="d-meta-vgv" style="margin-top:16px"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="d-kpi-title">Totais do time — semana atual</h2>
+          <div class="stat-grid" id="d-kpi"></div>
+          <p class="hint pilar-filter-note" id="d-pilar-filter-note"></p>
+        </div>
+
+        <div class="card viz-card" id="d-estoque-card" hidden>
+          <h2 id="d-estoque-title">Por projeto</h2>
+          <div id="d-estoque-chart"></div>
+        </div>
+
+        <div class="card viz-card">
+          <h2>Atividade do time ao longo do período</h2>
+          <div id="d-trend-chart"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card viz-card">
+            <h2>Atividades por pilar — time todo</h2>
+            <div id="d-pilar-chart"></div>
+          </div>
+          <div class="card viz-card">
+            <h2>Parceiros novos vs. recorrentes — time todo</h2>
+            <div id="d-novo-chart"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card viz-card">
+            <h2>Volume de registros por gerente</h2>
+            <div id="d-ranked-chart"></div>
+          </div>
+          <div class="card viz-card">
+            <h2>Atividades por pilar, por gerente</h2>
+            <div id="d-grouped-chart"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Últimos registros do time</h2>
+          <p class="hint">Segue os filtros de período, gerente e produto lá de cima.</p>
+          <div id="d-log"></div>
+        </div>
+      </section>
+
+      <section id="d-resumo" hidden>
+        <div class="card">
+          <h2>Período</h2>
+          <div class="pill-row" id="r-period-pills">
+            <button type="button" class="pill-btn" data-period="semana" aria-pressed="true">Semana atual</button>
+            <button type="button" class="pill-btn" data-period="mes" aria-pressed="false">Mês atual</button>
+            <button type="button" class="pill-btn" data-period="custom" aria-pressed="false">Personalizado</button>
+          </div>
+          <div class="custom-range" id="r-custom-range">
+            <div><label for="r-start">De</label><input type="date" id="r-start"></div>
+            <div><label for="r-end">Até</label><input type="date" id="r-end"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 id="r-destaques-title">Destaques — semana atual</h2>
+          <p class="hint">Calculado automaticamente a partir dos registros do time no período — sem opinião, só números.</p>
+          <div class="stat-grid" id="r-destaques"></div>
+        </div>
+
+        <div class="card">
+          <h2>Alertas</h2>
+          <p class="hint">Um gerente entra aqui quando um pilar dele está zerado enquanto outro está acima da média do time, ou quando o volume de atividade é alto mas nenhuma proposta saiu ainda.</p>
+          <div id="r-alertas"></div>
+        </div>
+
+        <div class="card">
+          <h2>Resumo pra enviar</h2>
+          <p class="hint">Mesmo conteúdo de cima, em texto corrido — pra colar direto numa mensagem.</p>
+          <pre id="r-text-preview" class="resumo-text"></pre>
+          <button class="btn secondary btn-sm" id="r-copy-btn" style="margin-top:10px">Copiar texto</button>
+        </div>
+      </section>
+
+      <section id="d-individual" hidden>
+        <div class="card" id="i-empty" hidden>
+          <p class="empty">Ainda não há gerentes cadastrados. Vá na aba "Gerentes" para adicionar o time.</p>
+        </div>
+
+        <div class="card" id="i-filtros-card">
+          <h2>Gerente e período</h2>
+          <div class="filters-row">
+            <div>
+              <div class="filters-label">Gerente</div>
+              <select id="i-gerente"></select>
+            </div>
+            <div>
+              <div class="filters-label">Período</div>
+              <div class="pill-row" id="i-period-pills">
+                <button type="button" class="pill-btn" data-period="semana" aria-pressed="true">Semana atual</button>
+                <button type="button" class="pill-btn" data-period="mes" aria-pressed="false">Mês atual</button>
+                <button type="button" class="pill-btn" data-period="custom" aria-pressed="false">Personalizado</button>
+              </div>
+              <div class="custom-range" id="i-custom-range">
+                <div><label for="i-start">De</label><input type="date" id="i-start"></div>
+                <div><label for="i-end">Até</label><input type="date" id="i-end"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 id="i-vgv-title">VGV no período</h2>
+          <div id="i-vgv-hero"></div>
+          <div id="i-meta-vgv" style="margin-top:16px"></div>
+        </div>
+
+        <div class="card">
+          <h2>Rotina da semana vs. meta</h2>
+          <div id="i-week"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="i-kpi-title">Totais — semana atual</h2>
+          <p class="hint">A linha menor embaixo de cada número é a média do time inteiro no mesmo período, pra comparar.</p>
+          <div class="stat-grid" id="i-kpi"></div>
+        </div>
+
+        <div class="card viz-card">
+          <h2>Tendência — últimas 8 semanas</h2>
+          <p class="hint">Independente do período escolhido acima — mostra sempre as últimas 8 semanas, pra ver se ele está melhorando, piorando ou estável.</p>
+          <div id="i-trend-chart"></div>
+        </div>
+
+        <div class="card">
+          <h2>Funil de conversão</h2>
+          <p class="hint">Treinamento e visita não têm conversão entre si — a conversão é visita → proposta → venda. Toque em "Propostas" ou "Vendas" pra ver a lista do período.</p>
+          <div id="i-funil"></div>
+          <div id="i-funil-lista"></div>
+        </div>
+
+        <div class="card">
+          <h2>Corretores dele</h2>
+          <div class="stat-grid" id="i-corretores-resumo"></div>
+          <button class="btn secondary btn-sm" id="i-ver-corretores-btn" style="margin-top:12px">Ver lista completa</button>
+        </div>
+
+        <div class="card" id="i-gp-card" hidden>
+          <h2>O que os Gerentes de Produto disseram</h2>
+          <p class="hint">Visitas e treinos no stand, já passados, em produtos que têm GP com acesso. Conta o período escolhido acima.</p>
+          <div id="i-gp"></div>
+        </div>
+      </section>
+
+      <section id="d-produtos" hidden>
+        <div class="card" id="p-empty" hidden>
+          <p class="empty">Ainda não há gerentes cadastrados. Vá na aba "Gerentes" para adicionar o time.</p>
+        </div>
+        <div class="card">
+          <h2>Período</h2>
+          <div class="pill-row" id="p-period-pills">
+            <button type="button" class="pill-btn" data-period="semana" aria-pressed="true">Semana atual</button>
+            <button type="button" class="pill-btn" data-period="mes" aria-pressed="false">Mês atual</button>
+            <button type="button" class="pill-btn" data-period="custom" aria-pressed="false">Personalizado</button>
+          </div>
+          <div class="custom-range" id="p-custom-range">
+            <div><label for="p-start">De</label><input type="date" id="p-start"></div>
+            <div><label for="p-end">Até</label><input type="date" id="p-end"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2 id="p-table-title">Ações por produto — semana atual</h2>
+          <p class="hint">Toque no título de uma coluna para ordenar.</p>
+          <div class="table-wrap" id="p-table"></div>
+        </div>
+      </section>
+
+      <section id="d-propostas" hidden>
+        <div class="card">
+          <h2>Propostas em aberto</h2>
+          <p class="hint">Sai daqui quando vira venda ou é marcada como perdida.</p>
+          <div class="stat-grid" id="pp-resumo"></div>
+        </div>
+        <div class="card">
+          <h2>Abertas</h2>
+          <p class="hint">"Última tratativa" é a atualização mais recente do gerente (sem nenhuma, vale a observação da proposta). Sem atualizar há 7 dias ou mais, o painel cobra o gerente toda vez que ele abre.</p>
+          <div class="table-wrap" id="pp-abertas"></div>
+        </div>
+        <div class="card">
+          <h2>Viraram venda</h2>
+          <div class="table-wrap" id="pp-fechadas"></div>
+        </div>
+        <div class="card">
+          <h2>Perdidas</h2>
+          <div class="table-wrap" id="pp-perdidas"></div>
+        </div>
+      </section>
+
+      <section id="d-parceiros" hidden>
+        <div class="card">
+          <h2>Parceiros</h2>
+          <p class="hint">Desde o início, juntando nomes parecidos da mesma imobiliária. Toque no título de uma coluna para ordenar.</p>
+          <div class="stat-grid" id="par-resumo"></div>
+          <label class="chk-linha"><input type="checkbox" id="par-sotreino"> <span id="par-sotreino-txt">Mostrar quem só fez treinamento</span></label>
+        </div>
+        <div class="card">
+          <div class="table-wrap" id="par-lista"></div>
+        </div>
+      </section>
+
+      <section id="d-agenda" hidden>
+        <div class="card">
+          <h2>Próximos 14 dias</h2>
+          <p class="hint">Toque num gerente para ver só a agenda dele.</p>
+          <div class="stat-grid" id="ag-resumo"></div>
+        </div>
+        <div class="card">
+          <div id="ag-lista"></div>
+        </div>
+      </section>
+
+      <section id="d-mercado" hidden>
+        <div class="card">
+          <h2>O que os clientes estão dizendo</h2>
+          <p class="hint">Tirado das observações que os gerentes escrevem, agrupado por assunto. Toque num assunto para ler os comentários. Serve de insumo para Produto e Marketing.</p>
+          <select id="mk-produto"></select>
+        </div>
+        <div class="card">
+          <div id="mk-temas"></div>
+        </div>
+      </section>
+
+      <section id="d-corretores" hidden>
+        <div class="card">
+          <h2>Corretores cadastrados no Portal Parcerias</h2>
+          <p class="hint">Vem do cadastro que o corretor faz sozinho no Portal. CPF não aparece aqui por segurança — se precisar, está direto na planilha "Cadastros do Portal Parcerias".</p>
+          <div class="stat-grid" id="d-corretores-resumo"></div>
+        </div>
+        <div class="card">
+          <h2>Filtrar por gerente</h2>
+          <select id="d-corretores-filtro">
+            <option value="">Todos os gerentes</option>
+          </select>
+        </div>
+        <div class="card">
+          <h2>Corretores</h2>
+          <div class="corretor-list" id="d-corretores-list"></div>
+        </div>
+      </section>
+
+      <section id="d-metas" hidden>
+        <div class="card">
+          <h2>Metas de rotina (por semana)</h2>
+          <p class="hint">Vale para todos os gerentes. Como conta: <strong>plantão de estoque</strong> = treino Em Stand de qualquer produto, menos o Jesuíno · <strong>visita a imobiliária</strong> = treino Em Imobiliária · <strong>apresentação de lançamento</strong> = qualquer treino do Jesuíno (um treino do Jesuíno na imobiliária conta nas duas). Só conta o que foi realizado.</p>
+          <label for="m-plantao">Plantão de estoque</label>
+          <input type="number" min="0" id="m-plantao">
+          <label for="m-visita">Visita a imobiliária</label>
+          <input type="number" min="0" id="m-visita">
+          <label for="m-apresentacao">Apresentação de lançamento</label>
+          <input type="number" min="0" id="m-apresentacao">
+          <label for="m-vgv">Meta de VGV do mês, por gerente (R$)</label>
+          <input type="number" min="0" step="100000" id="m-vgv" placeholder="3000000">
+          <button class="btn" id="m-save">Salvar metas</button>
+        </div>
+        <div class="card">
+          <h2 id="m-time-tit">Esta semana e este mês, por gerente</h2>
+          <div class="table-wrap" id="m-time"></div>
+        </div>
+      </section>
+
+      <section id="d-gerentes" hidden>
+        <div class="card">
+          <h2>Adicionar acesso</h2>
+          <p class="hint">Crie o login (nome + senha). Eles usam só isso para entrar. Trocar a senha de alguém derruba o acesso dele em todos os aparelhos na hora.<br>
+          <strong>Gerente de Produto</strong> vê só as visitas e treinos no stand dos produtos marcados (sem observação do gerente e sem valores) e diz se aconteceram. Ele não registra nada e não vê números.</p>
+          <label for="ng-papel">Tipo de acesso</label>
+          <select id="ng-papel">
+            <option value="gerente">Gerente do Salão</option>
+            <option value="gp">Gerente de Produto (GP)</option>
+          </select>
+          <div id="ng-produtos-wrap" hidden>
+            <label>Produtos dele</label>
+            <div id="ng-produtos" class="chk-grade"></div>
+          </div>
+          <label for="ng-nome">Nome</label>
+          <input id="ng-nome" placeholder="Nome">
+          <label for="ng-senha">Senha</label>
+          <input type="password" id="ng-senha" placeholder="Senha de acesso">
+          <button class="btn" id="ng-save">Adicionar gerente</button>
+        </div>
+        <div class="card">
+          <h2>Acessos cadastrados</h2>
+          <div id="gerentes-list"></div>
+        </div>
+        <div class="card">
+          <h2>Minha senha de Diretor</h2>
+          <div class="row2">
+            <input type="password" id="dp-newpass" placeholder="Nova senha">
+            <button class="btn secondary btn-sm" id="dp-save">Trocar</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="viz-tooltip" id="viz-tooltip"></div>
+
+<!-- Antes era js/db-local.js (guardava tudo só no navegador). Agora o Painel
+     fala com a planilha Google Sheets via Apps Script — veja o README. Se
+     quiser voltar a testar sem a planilha, troque esta linha de volta para
+     <script src="js/db-local.js?v=salao1"></script>. -->
+<script src="js/instalar.js?v=salao1"></script>
+<script src="js/db-sheets.js?v=salao1"></script>
+<!-- html2canvas: biblioteca pra tirar "print" da tela em código, usada só pelo
+     botão "Exportar imagem" (ver exportarAbaComoImagem em js/app.js). -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="js/app.js?v=salao1"></script>
+</body>
+</html>
